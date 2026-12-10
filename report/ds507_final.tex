@@ -1,6 +1,7 @@
 \documentclass[conference]{IEEEtran}
 \usepackage{graphicx}
 \usepackage{booktabs}
+\usepackage{balance}
 \usepackage{amsmath}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta}
@@ -96,31 +97,107 @@ The implementation passes a JSON-escaped message and the two class definitions t
 \hat y = \mathbf{1}\!\left[z_{t_+} > z_{t_-}\right],
 \label{eq:decision}
 \end{equation}
-where $z_{t_+}$ and $z_{t_-}$ are the logits of the first tokens of the two labels. The implementation projects onto only those two vocabulary rows during inference. Once the first token is chosen, the allowed string determines the remaining tokens. Zero-shot uses the pretrained checkpoint directly and requires no training examples, gradient updates, or fitted threshold.
+where $z_{t_+}$ and $z_{t_-}$ are the logits at token IDs 5207 (\texttt{TOXIC}) and 29563 (\texttt{NON\_TOXIC}) for both checkpoints. The implementation projects onto only those two vocabulary rows during inference. Once the first token is chosen, the allowed string determines the remaining tokens. Zero-shot uses the pretrained checkpoint directly and requires no training examples, gradient updates, or fitted threshold.
 
-\subsection{Supervised adaptation with LoRA and QLoRA}
-Fine-tuning keeps the same prompt and appends the gold class string and assistant end-of-message token. Let $p_i$ be the tokenized prompt and $\mathbf{a}_i$ the assistant target sequence. Within each microbatch we minimize
+\subsection{Assistant-token supervision}
+Fine-tuning appends the gold class string and the assistant end-of-message token to the same prompt. The tokenizer supplies three tokens for \texttt{TOXIC} and four for \texttt{NON\_TOXIC}, followed by the same end-of-message token (ID 151645). The last prompt position predicts the first label token. Subsequent positions predict the next token given the preceding gold tokens. Let $p_i$ be the tokenized prompt and $\mathbf{a}_i$ the assistant target sequence. The microbatch loss is
 \begin{equation}
 \mathcal L=-\frac{1}{M}\sum_i\sum_{j=1}^{|\mathbf{a}_i|}
   \log P_\theta(a_{ij}\mid p_i,a_{i,<j}),
 \label{eq:maskedloss}
 \end{equation}
-where $M$ counts assistant target tokens in the microbatch. The gold prefix provides teacher forcing. Prompt and padding positions contribute no target loss. The model projects to the full vocabulary at the supervised positions during training. The total prompt and completion are capped at 160 tokens by shortening long messages.
+where $M$ counts the assistant target tokens. The prompt and padding have no target loss. Before the vocabulary projection, the implementation gathers only the hidden states corresponding to supervised next-token predictions. It computes cross-entropy in FP32 at those positions. The prompt and completion are capped at 160 tokens by shortening long messages.
 
-In LoRA, the pretrained projection matrix $W$ is frozen and PEFT adds two trainable low-rank factors \cite{lora}. For an input $\mathbf{h}$ to an adapted projection, the output is
+\subsection{LoRA projection and parameter budget}
+PEFT inserts a trainable branch alongside each frozen query and value projection in the decoder (Fig.~\ref{fig:lora}) \cite{lora}. The input $\mathbf{x}$ passes through the original projection $W$ and through two low-rank factors. The first factor $A$ compresses from $d_\mathrm{in}$ to rank $r$ and the second factor $B$ expands to $d_\mathrm{out}$. The projection output is
 \begin{equation}
-W\mathbf{h} + \frac{\alpha}{r}BA\mathbf{h}, \qquad
-\operatorname{rank}(BA)\leq r.
+\mathbf{y}= W\mathbf{x} + \frac{\alpha}{r}BA\mathbf{x},
+\qquad \operatorname{rank}(BA)\leq r.
 \label{eq:lora}
 \end{equation}
-For a projection from $d_\mathrm{in}$ to $d_\mathrm{out}$, the two factors add $r(d_\mathrm{in}+d_\mathrm{out})$ trainable parameters. We apply this update to the query and value projections in every decoder block. For Qwen3-0.6B, the frozen weights use BF16, with $r=8$ and $\alpha=16$, yielding \LoraTrainable{} trainable parameters.
 
+\begin{figure}[!t]
+\centering
+\begin{tikzpicture}[
+    font=\footnotesize, fwd/.style={-Latex, line width=0.62pt, draw=black!75},
+    grad/.style={-Latex, densely dashed, line width=0.62pt, draw=blue!50!black},
+    weight/.style={draw=black!60, fill=black!6, rounded corners=1.5pt,
+      align=center, inner sep=4pt},
+    adapter/.style={draw=blue!55!black, fill=blue!7, rounded corners=1.5pt,
+      align=center, inner sep=3.7pt}
+]
+\node (input) at (0.19,0.78) {$\mathbf{x}$};
+\coordinate (split) at (0.85,0.78);
+\fill[black!75] (split) circle[radius=1.1pt];
+\node[weight, text width=2.45cm] (base) at (3.88,1.62)
+    {Frozen $W$\\BF16 or NF4 storage};
+\node[adapter, text width=1.67cm] (a) at (2.08,0)
+    {Trainable $A$\\$d_\mathrm{in}\to r$};
+\node[adapter, text width=1.67cm] (b) at (4.22,0)
+    {Trainable $B$\\$r\to d_\mathrm{out}$};
+\node[adapter] (scale) at (6.07,0) {$\times\,\alpha/r$};
+\node[draw=black!65, circle, inner sep=1.3pt] (sum) at (7.19,0.78) {$+$};
+\node (output) at (8.21,0.78) {$\mathbf{y}$};
+\node[anchor=east, text=blue!55!black, font=\scriptsize] (back) at (8.18,-0.83)
+    {Gradients from the loss};
+\draw[fwd] (input.east) -- (split);
+\draw[fwd] (split) |- (base.west);
+\draw[fwd] (split) |- (a.west);
+\draw[fwd] (base.east) -| (sum.north);
+\draw[fwd] (a.east) -- (b.west);
+\draw[fwd] (b.east) -- (scale.west);
+\draw[fwd] (scale.east) -| (sum.south);
+\draw[fwd] (sum.east) -- (output.west);
+\draw[grad] (back.west) -| (a.south);
+\draw[grad] (b.center |- back.west) -- (b.south);
+\end{tikzpicture}
+\caption{LoRA at one attention projection. Solid arrows show the forward calculation. Dashed arrows identify the adapter parameters updated during training. Both branches can propagate input gradients.}
+\label{fig:lora}
+\end{figure}
+
+Both runs use $r=8$ and $\alpha=16$, giving a scale of 2. PEFT initializes $A$ with Kaiming uniform weights and $B$ to zero \cite{peft}, so the adapter initially contributes zero. Writing $\mathbf{g}=\nabla_{\mathbf{y}}\mathcal L$, the branch gives
+\begin{equation}
+\begin{aligned}
+\nabla_B\mathcal L &= (\alpha/r)\mathbf{g}(A\mathbf{x})^\top,\\
+\nabla_A\mathcal L &= (\alpha/r)B^\top\mathbf{g}\mathbf{x}^\top .
+\end{aligned}
+\label{eq:lora-gradients}
+\end{equation}
+At initialization, $B$ can receive a loss gradient while $\nabla_A\mathcal L$ is zero. The optimizer receives only the adapter tensors. Both runs set adapter dropout to zero and freeze all biases.
+
+The adapter adds $r(d_\mathrm{in}+d_\mathrm{out})$ parameters per projection. The query and value output widths are their respective head counts multiplied by the head dimension of 128. With $r=8$, this yields 24,576 query-adapter parameters and 16,384 value-adapter parameters per 0.6B layer. Summing across 28 layers gives \LoraTrainable{} trainable parameters. Table~\ref{tab:adapters} reports shapes and totals verified against the saved checkpoints.
+
+\begin{table}[!t]
+\caption{Adapter tensor shapes per decoder layer and trainable parameter counts across all layers. Subscripts $q$ and $v$ denote query and value projections.}
+\label{tab:adapters}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lcccc}
+\toprule
+Model & $A_q,A_v$ & $B_q$ & $B_v$ & Trainable\\
+\midrule
+0.6B & $8\times1024$ & $2048\times8$ & $1024\times8$ & \LoraTrainable\\
 \iflarger
-QLoRA on the 4B checkpoint keeps the same rank and target projections. The frozen linear weights are stored as 4-bit NF4 codes. Double quantization also compresses their scale constants \cite{qlora}. bitsandbytes dequantizes weights for BF16 computation, and the optimizer updates only the LoRA factors. The NF4 zero-shot run uses the same quantized checkpoint without the adapters.
+4B & $8\times2560$ & $4096\times8$ & $1024\times8$ & \FourTrainable\\
 \fi
+\bottomrule
+\end{tabular}
+\end{table}
 
-Both adapters use AdamW with a learning rate of $3\times10^{-4}$ and gradient-norm clipping at 1.0. The 0.6B run processes the full training split in one epoch, accumulating two microbatches of 16. \iflarger The 4B run processes an intent-stratified subset of \FourTrain{} training rows in one epoch, accumulating four microbatches of eight. \fi Validation toxic F1 is the checkpoint-selection criterion. The pipeline saves the adapters, reloads the selected weights, and scores the held-out test using Eq.~\eqref{eq:decision}.
+\subsection{Training and inference implementation}
+The 0.6B base runs in BF16. The saved adapter tensors use FP32 in both runs. \iflarger The 4B run stores the frozen linear weights as 4-bit NF4 codes and also quantizes their scale constants \cite{qlora}. bitsandbytes dequantizes those weights for BF16 matrix multiplication. Embeddings, the output head, and RMS normalization remain in BF16. The 4B zero-shot run uses the same NF4 checkpoint before adapter injection. \fi
 
+Both runs use AdamW with learning rate $3\times10^{-4}$, weight decay 0.01, and gradient-norm clipping at 1.0. They use length-aware microbatches with right padding and gradient accumulation. One pass over all \TrainN{} training rows gives \LoraSteps{} optimizer steps for 0.6B, using two microbatches of 16 where possible. \iflarger The 4B trial uses \FourTrain{} intent-stratified training rows and \FourSteps{} optimizer steps, with four microbatches of eight. \fi Validation toxic F1 is the checkpoint-selection criterion. The selected adapter is saved and reloaded as a separate branch for held-out inference using Eq.~\eqref{eq:decision}.
+
+
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.86\textwidth]{model_comparison}
+\caption{Held-out toxic F1 and macro F1. Left-hand whiskers show 95\% percentile intervals from match resampling.}
+\label{fig:models}
+\end{figure*}
 
 \subsection{Metrics and hardware}
 We report toxic-class precision, recall and F1, macro F1, accuracy, confusion counts, and recall by original subtype. For uncertainty we resample the \TestMatches{} test matches with replacement 3,000 times, retaining all test messages from each sampled match. Paired differences use the same draw for both models and percentile confidence intervals.
@@ -146,12 +223,12 @@ Model & P & R & F1 & Macro & Acc. & ms\\
 \end{tabular}
 \end{table}
 
-\begin{figure*}[t]
+\begin{figure}[!t]
 \centering
-\includegraphics[width=0.86\textwidth]{model_comparison}
-\caption{Held-out toxic F1 and macro F1. Left-hand whiskers show 95\% percentile intervals from match resampling.}
-\label{fig:models}
-\end{figure*}
+\includegraphics[width=\columnwidth]{training_summary}
+\caption{Trailing 20-step mean assistant-token loss. Progress is normalized by the number of optimizer steps in each run.}
+\label{fig:training}
+\end{figure}
 
 \subsection{Explicit and implicit toxicity}
 The 0.6B adapter recognizes \LoraExpHits{} of \ExplicitN{} explicit messages and \LoraImpHits{} of \ImplicitN{} implicit messages (Table~\ref{tab:subgroups}). Compared with SVM, it recovers \RecoverExp{} previously missed explicit messages and misses \LoseExp{} that SVM detects. On implicit messages it recovers \RecoverImp{} and loses \LoseImp{}. The aggregate LoRA gain over SVM is driven by explicit cases. LR has stronger implicit recall than the 0.6B adapter at their evaluated operating points.
@@ -186,13 +263,7 @@ The exploratory 4B NF4 zero-shot run reaches toxic F1 of \FourBaseF. The complet
 \fi
 \fi
 
-\begin{figure}[!t]
-\centering
-\includegraphics[width=\columnwidth]{training_summary}
-\caption{Trailing 20-step mean assistant-token loss. Progress is normalized by the number of optimizer steps in each run.}
-\label{fig:training}
-\end{figure}
-
+\balance
 \section{Limitations and Conclusion}
 Match isolation and exact normalized deduplication reduce overlap. Similar wording can still occur across matches, and public CONDA messages may have been present in pretraining. Filtering duplicates and conflicting annotations changes prevalence and emphasizes consistently labeled text. Results apply to this Dota~2 corpus, its binary label mapping, and one fixed split, adaptation seed, and prompt. Bootstrap intervals reflect held-out match sampling variability. They leave model training and prompt variability unmeasured.
 
@@ -209,6 +280,7 @@ OpenAI Codex assisted with implementing and debugging the pipeline, executing ex
 \bibitem{lora} E. J. Hu \emph{et al.}, LoRA: Low-rank adaptation of large language models, in \emph{Proc. ICLR}, 2022. [Online]. Available: \url{https://arxiv.org/abs/2106.09685}
 \bibitem{qlora} T. Dettmers, A. Pagnoni, A. Holtzman, and L. Zettlemoyer, QLoRA: Efficient finetuning of quantized LLMs, in \emph{Advances in Neural Information Processing Systems}, vol. 36, 2023, doi: \href{https://doi.org/10.52202/075280-0441}{10.52202/075280-0441}.
 \bibitem{sklearn} scikit-learn developers, \emph{scikit-learn 1.9 User Guide}. [Online]. Available: \url{https://scikit-learn.org/1.9/}
+\bibitem{peft} Hugging Face, \emph{PEFT v0.22.0 LoRA Documentation}. [Online]. Available: \href{https://huggingface.co/docs/peft/v0.22.0/package_reference/lora}{Hugging Face PEFT Guide}.
 \end{thebibliography}
 
 \end{document}

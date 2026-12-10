@@ -105,6 +105,8 @@ def main():
         numbers.update(
             {
                 "FourTrain": f"{run4['train_rows']:,}",
+                "FourTrainable": f"{run4['trainable_parameters']:,}",
+                "FourSteps": f"{run4['epochs'][0]['step']:,}",
                 "FourTrainSecs": f"{run4['training_seconds_including_validation']:.0f}",
                 "FourPeak": f"{run4['peak_cuda_allocated_mib'] / 1024:.2f}",
                 "FourVal": f"{run4['epochs'][0]['validation_toxic_f1']:.3f}",
