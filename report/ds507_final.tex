@@ -2,6 +2,8 @@
 \usepackage{graphicx}
 \usepackage{booktabs}
 \usepackage{amsmath}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
 \usepackage[hidelinks]{hyperref}
 \graphicspath{{../results/figures/}{results/figures/}}
 \input{results_generated.tex}
@@ -28,7 +30,7 @@ We ask how supervised adaptation changes Qwen3's performance for classifying ind
 \section{Related Work}
 Weld \emph{et al.} introduced CONDA with utterance-level intents and token-level slot annotations for Dota~2 chat \cite{conda}. The explicit and implicit intents let us evaluate two forms of toxicity without inferring subtype from a profanity list. ToxBuster incorporates chat history and metadata for real-time in-game detection \cite{toxbuster}. GameTox extends game-domain benchmark coverage and studies intent and slot labels \cite{gametox}. These studies illustrate what information utterance-only systems give up. Direct score comparisons would require common partitions, inputs, and prediction targets.
 
-Qwen3 provides instruction-capable checkpoints with configurable thinking behavior \cite{qwen}. LoRA learns low-rank updates while the pretrained weights remain frozen \cite{lora}. QLoRA trains such adapters through a frozen 4-bit backbone. NormalFloat~4 (NF4) and double quantization reduce storage for the weights and quantization constants \cite{qlora}. Our paired comparisons use the same checkpoint revision, input, and constrained decoding rule within each model size.
+Qwen3 provides instruction-capable checkpoints with configurable thinking behavior \cite{qwen}. Our adaptation methods build on LoRA \cite{lora} and its quantized extension, QLoRA \cite{qlora}. Our paired comparisons use the same checkpoint revision, input, and constrained decoding rule within each model size.
 
 \section{Methods}
 \subsection{Data and partitioning}
@@ -38,15 +40,87 @@ We stripped outer whitespace and removed \BlankN{} blank messages. Duplicate key
 
 We split \CleanN{} rows with seven-fold intent-stratified grouping by match and seed 507. Five folds went to training (\TrainN{} rows), one to validation (\ValN{}), and one to test (\TestN{}). Checks verified zero overlap in match, conversation, row ID, and normalized text. The test set has \TestToxicN{} toxic rows (\TestRate\%), including \ExplicitN{} explicit and \ImplicitN{} implicit cases. Before cleaning, \RawRate\% of labeled rows were toxic. The cleaned corpus had a median of \CleanMedian{} whitespace-delimited words and a 95th percentile of \CleanUpper{}. The repository includes the corresponding EDA chart and the split manifest.
 
+\subsection{Implementation overview}
+Figure~\ref{fig:pipeline} traces the three prediction paths. Every learned classifier receives text from the same cleaned records, and all paths report predictions keyed by held-out row ID. Training determines the majority class, the lexical representation and coefficients, and the Qwen3 adapters. Validation selects classical hyperparameters and records adapter performance. Test scoring joins each prediction file to CONDA labels by row ID.
 
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[
+    font=\small, flow/.style={-Latex, line width=0.55pt, draw=black!65},
+    stage/.style={draw=black!55, rounded corners=1.5pt, align=center,
+        inner xsep=5pt, inner ysep=5pt, minimum height=1.27cm,
+        text width=0.265\textwidth},
+    shared/.style={draw=black!65, rounded corners=1.5pt, align=center,
+        inner xsep=8pt, inner ysep=4pt, fill=black!5}
+]
+\node[shared] (source) at (0,1.85) {Labeled CONDA $\rightarrow$ cleaning and match-grouped train, validation, and test splits};
+\node[stage] (majority) at (-5.5,0) {\textbf{Majority baseline}\\Training label counts\\Most frequent class};
+\node[stage] (lexical) at (0,0) {\textbf{Lexical baselines}\\Training-only sparse TF--IDF\\Logistic regression or linear SVM};
+\node[stage] (qwen) at (5.5,0) {\textbf{Qwen3 classifiers}\\Chat template and decoder\\Zero-shot, LoRA, or QLoRA};
+\node[shared] (output) at (0,-1.85) {Binary predictions on the same test rows $\rightarrow$ F1, confusion counts, and subtype recall};
+\coordinate (branch) at (0,0.91);
+\coordinate (join) at (0,-0.91);
+\draw[flow] (source.south) -- (lexical.north);
+\draw[flow] (branch) -| (majority.north);
+\draw[flow] (branch) -| (qwen.north);
+\draw[flow] (lexical.south) -- (output.north);
+\draw[black!65, line width=0.55pt] (majority.south) |- (join);
+\draw[black!65, line width=0.55pt] (qwen.south) |- (join);
+\end{tikzpicture}
+\caption{Implementation pipeline. The lexical models use scikit-learn. The Qwen3 path uses Transformers for the decoder, PyTorch for training and inference, PEFT for adapters, and bitsandbytes for NF4.}
+\label{fig:pipeline}
+\end{figure*}
 
-\subsection{Conventional baselines}
-The majority predictor always emits the most frequent training class. For logistic regression (LR) and the linear SVM we fit unigram and bigram TF--IDF on training text, including punctuation as tokens. We retain terms occurring in at least two training documents and use sublinear term frequency. For each estimator we select regularization $C \in \{0.25,1,4,16\}$ and either uniform or inverse-frequency class weights by validation toxic F1. A positive decision margin predicts toxicity. The SVM is the paired reference because it achieved the best validation toxic F1 among the classical classifiers.
+\subsection{Majority and TF--IDF baselines}
+The majority predictor returns the most frequent binary label in the training data for every message. It learns only class counts and provides a reference for interpreting accuracy on the imbalanced test set.
 
-\subsection{Qwen3 zero-shot and adaptation}
-The prompt defines the two labels, describes explicit and implicit abuse, and provides the message as a JSON string. Thinking mode is disabled. We constrain assistant decoding to \texttt{TOXIC} and \texttt{NON\_TOXIC}. The labels start with distinct token IDs, so their first-token logits determine the outcome under greedy constrained decoding. The winner uniquely determines the rest of the string. There are no invalid predictions under this rule. Zero-shot inference uses no examples and no fitted calibration.
+For the lexical path, scikit-learn's \texttt{TfidfVectorizer} lowercases the input and extracts word and punctuation tokens \cite{sklearn}. It forms contiguous unigrams and bigrams and retains terms observed in at least two training documents. For a term $t$ with count $f_{dt}>0$ in utterance $d$, its unnormalized weight is
+\begin{equation}
+u_{dt}=(1+\log f_{dt})\!
+    \left(1+\log\frac{1+n}{1+\mathrm{df}_t}\right),
+\label{eq:tfidf}
+\end{equation}
+where $n$ is the number of training utterances and $\mathrm{df}_t$ counts those containing $t$. Absent terms get weight zero. Sublinear term frequency dampens repetition, while inverse document frequency attenuates common terms. The vectorizer $\ell_2$-normalizes each nonzero row to obtain $\mathbf{x}_d$. The vocabulary has \VocabularySize{} terms. Validation and test use the training vocabulary and weights, and terms outside that vocabulary are ignored.
 
-The adapted checkpoint uses the same prompt and decoding. Supervised causal loss is computed over the gold assistant label and end-of-message token. The prompt and padding contribute no loss. We cap the joint sequence at 160 tokens and shorten the message when required. A frozen BF16 Qwen3-0.6B backbone receives rank-8 adapters ($\alpha=16$) on query and value projections, yielding \LoraTrainable{} trainable parameters. We use AdamW at $3\times10^{-4}$ and clip the gradient norm at 1.0. The effective batch is 32, formed by accumulating two microbatches of 16, with a short final batch. We train for one epoch and record validation toxic F1. \iflarger The exploratory 4B run uses one epoch of double-quantized NF4 QLoRA on an intent-stratified subset of \FourTrain{} training rows. Four microbatches of eight give an effective batch of 32. Its zero-shot comparator uses the same NF4 checkpoint. \fi
+Both estimators compute a linear score $s_d=\mathbf{w}^{\top}\mathbf{x}_d+b$. Let $y_d\in\{-1,+1\}$ denote the label, with $+1$ indicating toxicity. Logistic regression models $P(y_d=+1\mid\mathbf{x}_d)=1/(1+e^{-s_d})$. Its per-example loss is $\log(1+\exp(-y_ds_d))$. The implementation fits an $\ell_2$-regularized logistic objective with L-BFGS. This loss penalizes confidently wrong predictions.
+
+The linear SVM fits a maximum-margin separator with $\ell_2$ regularization and squared hinge loss $\max(0,1-y_ds_d)^2$. Correct predictions at or beyond the unit margin incur zero loss. Predictions inside the margin and misclassifications contribute to training. We use scikit-learn's \texttt{LinearSVC} with its default linear solver settings \cite{sklearn}.
+
+For each classifier we evaluate $C\in\{0.25,1,4,16\}$ with uniform or inverse-frequency class weights. Larger $C$ puts more weight on fitting the data relative to regularization. The grid selects by validation toxic F1 and chooses $C=\LrC{}$ with \LrWeight{} weights for logistic regression and $C=\SvmC{}$ with \SvmWeight{} weights for the SVM. Both predict toxicity when $s_d>0$. The SVM is the paired reference because it achieved the best validation toxic F1 among the classical classifiers.
+
+\subsection{Qwen3 architecture and zero-shot inference}
+Qwen3 is a decoder-only Transformer with rotary positional embeddings \cite{qwen}. Each decoder block uses RMS normalization, causal self-attention with grouped query heads, and a gated SwiGLU feed-forward network. Causal masking limits attention to the current and earlier tokens. Grouped-query attention shares key and value heads across groups of query heads. The 0.6B checkpoint uses 28 decoder layers, with 16 query heads and eight key/value heads per layer. \iflargerzero The 4B checkpoint uses 36 layers and 32 query heads with eight key/value heads per layer. \fi
+
+The implementation passes a JSON-escaped message and the two class definitions through the Qwen3 chat template with thinking disabled. A byte-level byte-pair tokenizer supplies token IDs. The decoder processes the prompt, and the language-model head maps the last prompt token's hidden state to next-token scores. We constrain the response to \texttt{TOXIC} or \texttt{NON\_TOXIC}. Their first tokens are distinct in the checkpoint tokenizer, so the constrained greedy choice is
+\begin{equation}
+\hat y = \mathbf{1}\!\left[z_{t_+} > z_{t_-}\right],
+\label{eq:decision}
+\end{equation}
+where $z_{t_+}$ and $z_{t_-}$ are the logits of the first tokens of the two labels. The implementation projects onto only those two vocabulary rows during inference. Once the first token is chosen, the allowed string determines the remaining tokens. Zero-shot uses the pretrained checkpoint directly and requires no training examples, gradient updates, or fitted threshold.
+
+\subsection{Supervised adaptation with LoRA and QLoRA}
+Fine-tuning keeps the same prompt and appends the gold class string and assistant end-of-message token. Let $p_i$ be the tokenized prompt and $\mathbf{a}_i$ the assistant target sequence. Within each microbatch we minimize
+\begin{equation}
+\mathcal L=-\frac{1}{M}\sum_i\sum_{j=1}^{|\mathbf{a}_i|}
+  \log P_\theta(a_{ij}\mid p_i,a_{i,<j}),
+\label{eq:maskedloss}
+\end{equation}
+where $M$ counts assistant target tokens in the microbatch. The gold prefix provides teacher forcing. Prompt and padding positions contribute no target loss. The model projects to the full vocabulary at the supervised positions during training. The total prompt and completion are capped at 160 tokens by shortening long messages.
+
+In LoRA, the pretrained projection matrix $W$ is frozen and PEFT adds two trainable low-rank factors \cite{lora}. For an input $\mathbf{h}$ to an adapted projection, the output is
+\begin{equation}
+W\mathbf{h} + \frac{\alpha}{r}BA\mathbf{h}, \qquad
+\operatorname{rank}(BA)\leq r.
+\label{eq:lora}
+\end{equation}
+For a projection from $d_\mathrm{in}$ to $d_\mathrm{out}$, the two factors add $r(d_\mathrm{in}+d_\mathrm{out})$ trainable parameters. We apply this update to the query and value projections in every decoder block. For Qwen3-0.6B, the frozen weights use BF16, with $r=8$ and $\alpha=16$, yielding \LoraTrainable{} trainable parameters.
+
+\iflarger
+QLoRA on the 4B checkpoint keeps the same rank and target projections. The frozen linear weights are stored as 4-bit NF4 codes. Double quantization also compresses their scale constants \cite{qlora}. bitsandbytes dequantizes weights for BF16 computation, and the optimizer updates only the LoRA factors. The NF4 zero-shot run uses the same quantized checkpoint without the adapters.
+\fi
+
+Both adapters use AdamW with a learning rate of $3\times10^{-4}$ and gradient-norm clipping at 1.0. The 0.6B run processes the full training split in one epoch, accumulating two microbatches of 16. \iflarger The 4B run processes an intent-stratified subset of \FourTrain{} training rows in one epoch, accumulating four microbatches of eight. \fi Validation toxic F1 is the checkpoint-selection criterion. The pipeline saves the adapters, reloads the selected weights, and scores the held-out test using Eq.~\eqref{eq:decision}.
+
 
 \subsection{Metrics and hardware}
 We report toxic-class precision, recall and F1, macro F1, accuracy, confusion counts, and recall by original subtype. For uncertainty we resample the \TestMatches{} test matches with replacement 3,000 times, retaining all test messages from each sampled match. Paired differences use the same draw for both models and percentile confidence intervals.
@@ -134,6 +208,7 @@ OpenAI Codex assisted with implementing and debugging the pipeline, executing ex
 \bibitem{qwen} A. Yang \emph{et al.}, Qwen3 technical report, \emph{arXiv:2505.09388}, 2025. [Online]. Available: \url{https://arxiv.org/abs/2505.09388}
 \bibitem{lora} E. J. Hu \emph{et al.}, LoRA: Low-rank adaptation of large language models, in \emph{Proc. ICLR}, 2022. [Online]. Available: \url{https://arxiv.org/abs/2106.09685}
 \bibitem{qlora} T. Dettmers, A. Pagnoni, A. Holtzman, and L. Zettlemoyer, QLoRA: Efficient finetuning of quantized LLMs, in \emph{Advances in Neural Information Processing Systems}, vol. 36, 2023, doi: \href{https://doi.org/10.52202/075280-0441}{10.52202/075280-0441}.
+\bibitem{sklearn} scikit-learn developers, \emph{scikit-learn 1.9 User Guide}. [Online]. Available: \url{https://scikit-learn.org/1.9/}
 \end{thebibliography}
 
 \end{document}

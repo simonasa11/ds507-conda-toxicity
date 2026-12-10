@@ -30,6 +30,7 @@ def interval(bounds):
 
 def main():
     data, metrics = read("data_audit"), read("metrics")
+    baseline = read("baseline_runs")
     paired = read("paired_analysis")["pairs"]
     train, val, test = (data["splits"][key] for key in ("train", "validation", "test"))
     clean = data["cleaning"]
@@ -44,6 +45,11 @@ def main():
     raw = data["raw_intent"]
     explicit, implicit = lora["intent"]["E"], lora["intent"]["I"]
     numbers = {
+        "VocabularySize": f"{baseline['vocabulary_size']:,}",
+        "LrC": f"{baseline['logreg']['C']:g}",
+        "SvmC": f"{baseline['svm']['C']:g}",
+        "LrWeight": "inverse-frequency" if baseline["logreg"]["class_weight"] else "uniform",
+        "SvmWeight": "inverse-frequency" if baseline["svm"]["class_weight"] else "uniform",
         "RawN": f"{sum(raw.values()):,}",
         "CleanN": f"{data['cleaned']['rows']:,}",
         "BlankN": f"{clean['blank']:,}",
