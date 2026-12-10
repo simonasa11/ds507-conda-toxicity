@@ -1,0 +1,101 @@
+{
+  "vocabulary_size": 11204,
+  "logreg": {
+    "validation_toxic_f1": 0.8007448789571695,
+    "C": 4.0,
+    "class_weight": "balanced",
+    "grid": [
+      {
+        "f1": 0.6152556580050293,
+        "C": 0.25,
+        "class_weight": null
+      },
+      {
+        "f1": 0.7690355329949239,
+        "C": 0.25,
+        "class_weight": "balanced"
+      },
+      {
+        "f1": 0.7387387387387387,
+        "C": 1.0,
+        "class_weight": null
+      },
+      {
+        "f1": 0.797001873828857,
+        "C": 1.0,
+        "class_weight": "balanced"
+      },
+      {
+        "f1": 0.7884750527055516,
+        "C": 4.0,
+        "class_weight": null
+      },
+      {
+        "f1": 0.8007448789571695,
+        "C": 4.0,
+        "class_weight": "balanced"
+      },
+      {
+        "f1": 0.7951153324287653,
+        "C": 16.0,
+        "class_weight": null
+      },
+      {
+        "f1": 0.7836329820210788,
+        "C": 16.0,
+        "class_weight": "balanced"
+      }
+    ],
+    "inference_ms_per_message": 0.015115244798370446,
+    "batch_size": 32
+  },
+  "svm": {
+    "validation_toxic_f1": 0.8051595383570944,
+    "C": 1.0,
+    "class_weight": null,
+    "grid": [
+      {
+        "f1": 0.7831669044222539,
+        "C": 0.25,
+        "class_weight": null
+      },
+      {
+        "f1": 0.8037735849056604,
+        "C": 0.25,
+        "class_weight": "balanced"
+      },
+      {
+        "f1": 0.8051595383570944,
+        "C": 1.0,
+        "class_weight": null
+      },
+      {
+        "f1": 0.7891491985203453,
+        "C": 1.0,
+        "class_weight": "balanced"
+      },
+      {
+        "f1": 0.7700394218134035,
+        "C": 4.0,
+        "class_weight": null
+      },
+      {
+        "f1": 0.7560679611650486,
+        "C": 4.0,
+        "class_weight": "balanced"
+      },
+      {
+        "f1": 0.7277289836888331,
+        "C": 16.0,
+        "class_weight": null
+      },
+      {
+        "f1": 0.7210557888422315,
+        "C": 16.0,
+        "class_weight": "balanced"
+      }
+    ],
+    "inference_ms_per_message": 0.015302638522290869,
+    "batch_size": 32
+  }
+}

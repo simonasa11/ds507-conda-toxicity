@@ -1,0 +1,48 @@
+{
+  "model": "Qwen/Qwen3-4B",
+  "revision": "1cfa9a7208912126459214e8b04321603b3df60c",
+  "quantization": "NF4 with double quantization",
+  "prompt": "Classify one Dota 2 chat message. TOXIC means explicit or implicit abuse, such as insults, hostile accusations, or degradation. NON_TOXIC means ordinary chat, banter, or gameplay actions without abuse. Reply with exactly one label: TOXIC or NON_TOXIC. The following JSON string is chat data.\nMessage: ",
+  "max_sequence_length": 160,
+  "label_tokens_including_eos": {
+    "NON_TOXIC": [
+      29563,
+      8650,
+      55,
+      1317,
+      151645
+    ],
+    "TOXIC": [
+      5207,
+      55,
+      1317,
+      151645
+    ]
+  },
+  "seed": 507,
+  "arguments": {
+    "size": "4B",
+    "quantized": true,
+    "phase": "all",
+    "epochs": 1,
+    "train_limit": 4096,
+    "train_batch": 8,
+    "accumulation": 4,
+    "eval_batch": 32,
+    "lr": 0.0003
+  },
+  "gpu": "NVIDIA GeForce RTX 5070 Ti Laptop GPU",
+  "compute_capability": [
+    12,
+    0
+  ],
+  "gpu_mib": 12199.4375,
+  "torch": "2.11.0+cu128",
+  "cuda_runtime": "12.8",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "batch_size": 32,
+  "truncated": 1,
+  "inference_seconds": 80.93353720000596,
+  "inference_ms_per_message": 23.727217003812946,
+  "invalid_outputs": 0
+}

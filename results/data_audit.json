@@ -1,0 +1,116 @@
+{
+  "source_revision": "3fb90675f881079c85c1de1f25df1bf8d521194f",
+  "source_sha256": {
+    "train": "fe7b18d19deae8c5a465163247dc929baea643f381e7f28596fec0b1559bddcd",
+    "valid": "4ed5b3eee87131014cdd373fe0303bc57c246cf10c5b864f08bd1ef8306d4949",
+    "test": "487eb6bc8336c5d5bea1ebad593f59b9f157209d987537572d99930ab01518af"
+  },
+  "source_rows": {
+    "train": 26921,
+    "valid": 8974,
+    "test": 8974
+  },
+  "source_official_test_labeled": false,
+  "source_split_group_overlap": {
+    "train_valid": {
+      "match_id": 1772,
+      "conversation_id": 3540
+    },
+    "train_test": {
+      "match_id": 1775,
+      "conversation_id": 3544
+    },
+    "valid_test": {
+      "match_id": 1663,
+      "conversation_id": 2466
+    }
+  },
+  "raw_intent": {
+    "E": 4711,
+    "I": 2274,
+    "A": 2299,
+    "O": 26611
+  },
+  "cleaning": {
+    "blank": 8,
+    "conflicting_duplicate_rows": 6234,
+    "conflicting_duplicate_groups": 157,
+    "consistent_duplicate_rows_removed": 5766
+  },
+  "cleaned": {
+    "rows": 23887,
+    "matches": 1892,
+    "conversations": 8494,
+    "intent": {
+      "E": 4229,
+      "I": 1470,
+      "A": 1781,
+      "O": 16407
+    },
+    "toxic_rate": 0.2385816552936744,
+    "whitespace_words": {
+      "mean": 5.011638129526521,
+      "median": 4.0,
+      "p95": 13.0,
+      "max": 72
+    }
+  },
+  "splits": {
+    "train": {
+      "rows": 17063,
+      "matches": 1350,
+      "conversations": 6078,
+      "intent": {
+        "E": 3021,
+        "I": 1050,
+        "A": 1272,
+        "O": 11720
+      },
+      "toxic_rate": 0.2385864150501084,
+      "whitespace_words": {
+        "mean": 4.990622985407021,
+        "median": 4.0,
+        "p95": 13.0,
+        "max": 57
+      }
+    },
+    "validation": {
+      "rows": 3413,
+      "matches": 271,
+      "conversations": 1204,
+      "intent": {
+        "E": 604,
+        "I": 210,
+        "A": 255,
+        "O": 2344
+      },
+      "toxic_rate": 0.2384998535013185,
+      "whitespace_words": {
+        "mean": 5.175212423088192,
+        "median": 4.0,
+        "p95": 13.0,
+        "max": 72
+      }
+    },
+    "test": {
+      "rows": 3411,
+      "matches": 271,
+      "conversations": 1212,
+      "intent": {
+        "E": 604,
+        "I": 210,
+        "A": 254,
+        "O": 2343
+      },
+      "toxic_rate": 0.23863969510407504,
+      "whitespace_words": {
+        "mean": 4.953092934623277,
+        "median": 4.0,
+        "p95": 13.0,
+        "max": 39
+      }
+    }
+  },
+  "seed": 507,
+  "shared_match_conversation_row_or_normalized_text": 0
+}

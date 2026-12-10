@@ -1,0 +1,139 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{../results/figures/}{results/figures/}}
+\input{results_generated.tex}
+
+\title{Detecting Explicit and Implicit Toxicity in Dota 2 Chat with Qwen3 Adapters}
+\author{\IEEEauthorblockN{Shaozhou Shen}
+\IEEEauthorblockA{DATASCI 507, University of Michigan\\Ann Arbor, Michigan, USA}}
+
+\begin{document}
+\maketitle
+\begin{abstract}
+Game-chat moderation must recognize direct insults and indirect hostility in short messages. We compare TF--IDF logistic regression and linear support vector machines with Qwen3 before and after parameter-efficient fine-tuning. We use the labeled CONDA release and evaluate all systems on the same \TestN{} utterances from \TestMatches{} unseen matches after deduplication. Qwen3-0.6B increases toxic-class F1 from \BaseF{} in zero-shot classification to \LoraF{} after LoRA, compared with \LrF{} for logistic regression and \SvmF{} for the linear SVM. Relative to the SVM, the paired match-bootstrap 95\% interval for the F1 gain is \LoraDeltaCi. LoRA recalls \LoraExp\% of explicit toxicity and \LoraImp\% of implicit toxicity, while logistic regression recalls \LrImp\% of implicit toxicity. \iflarger An exploratory 4B NF4 run changes toxic-class F1 from \FourBaseF{} to \FourTuneF{} after QLoRA. \fi
+\end{abstract}
+
+\begin{IEEEkeywords}
+game chat, toxicity detection, CONDA, Qwen3, LoRA
+\end{IEEEkeywords}
+
+\section{Introduction}
+Multiplayer chat carries tactical coordination, celebration, and abuse through the same channel. A direct insult can supply its own evidence, while a taunt about a player's performance can resemble routine game discussion without conversational context. A moderation system faces costs from missed abuse and unwarranted flags. Aggregate accuracy on an imbalanced corpus obscures both failure modes.
+
+We ask how supervised adaptation changes Qwen3's performance for classifying individual CONDA records, whether it improves on validation-selected TF--IDF classifiers, and how errors differ between explicit and implicit toxicity. Every system receives one released message at a time and is evaluated against the same binary target.
+
+\section{Related Work}
+Weld \emph{et al.} introduced CONDA with utterance-level intents and token-level slot annotations for Dota~2 chat \cite{conda}. The explicit and implicit intents let us evaluate two forms of toxicity without inferring subtype from a profanity list. ToxBuster incorporates chat history and metadata for real-time in-game detection \cite{toxbuster}. GameTox extends game-domain benchmark coverage and studies intent and slot labels \cite{gametox}. These studies illustrate what information utterance-only systems give up. Direct score comparisons would require common partitions, inputs, and prediction targets.
+
+Qwen3 provides instruction-capable checkpoints with configurable thinking behavior \cite{qwen}. LoRA learns low-rank updates while the pretrained weights remain frozen \cite{lora}. QLoRA trains such adapters through a frozen 4-bit backbone. NormalFloat~4 (NF4) and double quantization reduce storage for the weights and quantization constants \cite{qlora}. Our paired comparisons use the same checkpoint revision, input, and constrained decoding rule within each model size.
+
+\section{Methods}
+\subsection{Data and partitioning}
+CONDA labels explicit toxicity (E), implicit toxicity (I), action (A), and other (O). E and I are positive. A and O are negative. The release's train and validation files provide \RawN{} labeled rows and share \RawOverlap{} match IDs. The official test file has no public intent labels, so we created a labeled test set from the available pool.
+
+We stripped outer whitespace and removed \BlankN{} blank messages. Duplicate keys use NFKC normalization, Unicode case folding, and whitespace collapse. We excluded \ConflictN{} rows from \ConflictGroups{} text groups with inconsistent intent annotations and removed \DuplicateN{} additional duplicate rows by retaining the lowest source ID in each consistent group. Models receive the remaining text with case and punctuation preserved. Source markers such as \texttt{[SEPA]} remain in the input. Player and match identifiers, slot labels, and surrounding records are excluded from features.
+
+We split \CleanN{} rows with seven-fold intent-stratified grouping by match and seed 507. Five folds went to training (\TrainN{} rows), one to validation (\ValN{}), and one to test (\TestN{}). Checks verified zero overlap in match, conversation, row ID, and normalized text. The test set has \TestToxicN{} toxic rows (\TestRate\%), including \ExplicitN{} explicit and \ImplicitN{} implicit cases. Before cleaning, \RawRate\% of labeled rows were toxic. The cleaned corpus had a median of \CleanMedian{} whitespace-delimited words and a 95th percentile of \CleanUpper{}. The repository includes the corresponding EDA chart and the split manifest.
+
+
+
+\subsection{Conventional baselines}
+The majority predictor always emits the most frequent training class. For logistic regression (LR) and the linear SVM we fit unigram and bigram TF--IDF on training text, including punctuation as tokens. We retain terms occurring in at least two training documents and use sublinear term frequency. For each estimator we select regularization $C \in \{0.25,1,4,16\}$ and either uniform or inverse-frequency class weights by validation toxic F1. A positive decision margin predicts toxicity. The SVM is the paired reference because it achieved the best validation toxic F1 among the classical classifiers.
+
+\subsection{Qwen3 zero-shot and adaptation}
+The prompt defines the two labels, describes explicit and implicit abuse, and provides the message as a JSON string. Thinking mode is disabled. We constrain assistant decoding to \texttt{TOXIC} and \texttt{NON\_TOXIC}. The labels start with distinct token IDs, so their first-token logits determine the outcome under greedy constrained decoding. The winner uniquely determines the rest of the string. There are no invalid predictions under this rule. Zero-shot inference uses no examples and no fitted calibration.
+
+The adapted checkpoint uses the same prompt and decoding. Supervised causal loss is computed over the gold assistant label and end-of-message token. The prompt and padding contribute no loss. We cap the joint sequence at 160 tokens and shorten the message when required. A frozen BF16 Qwen3-0.6B backbone receives rank-8 adapters ($\alpha=16$) on query and value projections, yielding \LoraTrainable{} trainable parameters. We use AdamW at $3\times10^{-4}$ and clip the gradient norm at 1.0. The effective batch is 32, formed by accumulating two microbatches of 16, with a short final batch. We train for one epoch and record validation toxic F1. \iflarger The exploratory 4B run uses one epoch of double-quantized NF4 QLoRA on an intent-stratified subset of \FourTrain{} training rows. Four microbatches of eight give an effective batch of 32. Its zero-shot comparator uses the same NF4 checkpoint. \fi
+
+\subsection{Metrics and hardware}
+We report toxic-class precision, recall and F1, macro F1, accuracy, confusion counts, and recall by original subtype. For uncertainty we resample the \TestMatches{} test matches with replacement 3,000 times, retaining all test messages from each sampled match. Paired differences use the same draw for both models and percentile confidence intervals.
+
+Amortized inference time records elapsed time divided by the number of test messages, including TF--IDF conversion or Qwen prompt tokenization and excluding model load and file writes. The timed runs use batches of up to 32. Classical models use an Intel Core Ultra~9 275HX CPU. Qwen uses a GeForce RTX 5070 Ti Laptop GPU with 12,227 MiB of memory, PyTorch 2.11.0, and CUDA runtime 12.8. GPU timings include synchronization and follow a warm-up. The comparison describes the tested configurations on this machine.
+
+\section{Results}
+\subsection{Held-out performance}
+Table~\ref{tab:performance} and Fig.~\ref{fig:models} give the test-set results. Qwen3-0.6B predicts the toxic class for \BasePositives{} messages with the fixed zero-shot prompt. Supervised LoRA reaches \LoraF{} toxic F1 and \LoraMacro{} macro F1. Toxic F1 exceeds the validation-selected SVM by \LoraDelta{} (95\% paired interval \LoraDeltaCi). Compared with LR, LoRA reduces false positives from \LrFp{} to \LoraFp{}, while toxic true positives fall from \LrTp{} to \LoraTp{}. LoRA misses \LoraFn{} toxic messages overall. Complete confusion matrices and row-level decisions support these counts.
+
+\begin{table}[t]
+\caption{Common test-set performance. P, R, and F1 refer to the toxic class. Macro is macro F1. Time is amortized milliseconds per message.}
+\label{tab:performance}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{lrrrrrr}
+\toprule
+Model & P & R & F1 & Macro & Acc. & ms\\
+\midrule
+\resultrows
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.86\textwidth]{model_comparison}
+\caption{Held-out toxic F1 and macro F1. Left-hand whiskers show 95\% percentile intervals from match resampling.}
+\label{fig:models}
+\end{figure*}
+
+\subsection{Explicit and implicit toxicity}
+The 0.6B adapter recognizes \LoraExpHits{} of \ExplicitN{} explicit messages and \LoraImpHits{} of \ImplicitN{} implicit messages (Table~\ref{tab:subgroups}). Compared with SVM, it recovers \RecoverExp{} previously missed explicit messages and misses \LoseExp{} that SVM detects. On implicit messages it recovers \RecoverImp{} and loses \LoseImp{}. The aggregate LoRA gain over SVM is driven by explicit cases. LR has stronger implicit recall than the 0.6B adapter at their evaluated operating points.
+
+A fixed-seed review of LoRA errors found missed sarcastic references to matchmaking rank and terse numerical performance remarks. These expressions can be factual or mocking depending on speaker intent. Some annotated action rows flagged by the model combine a request to report a player with an insult. A mixed message can be negative under the corpus mapping even when the prompt's ordinary-language definition of abuse suggests a positive label. These examples illustrate the error types encountered in the review.
+
+\begin{table}[t]
+\caption{Original toxic subtype recall. Hits are toxic predictions over the annotated support.}
+\label{tab:subgroups}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lrrrr}
+\toprule
+& \multicolumn{2}{c}{Explicit} & \multicolumn{2}{c}{Implicit}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Model & Hits & Recall (\%) & Hits & Recall (\%)\\
+\midrule
+\subgrouprows
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Training and compute}
+The 0.6B run took \LoraTrainSeconds{} seconds including validation and used \LoraPeak{} GiB peak PyTorch-allocated GPU memory. Over \LoraSteps{} optimizer steps, mean assistant-token training loss was \LoraLoss{} and the completed epoch yielded validation toxic F1 of \LoraVal{} (Fig.~\ref{fig:training}). Classical classifiers process messages much faster at the recorded batch size.
+
+\iflarger
+The 4B NF4 run changed toxic F1 from \FourBaseF{} to \FourTuneF{} after QLoRA (paired difference \FourDelta, 95\% interval \FourDeltaCi). The adapted model had \FourExp\% explicit recall and \FourImp\% implicit recall. Training took \FourTrainSecs{} seconds including validation, with \FourPeak{} GiB peak allocated memory and validation toxic F1 of \FourVal{}. The experiment tests adaptation within each checkpoint. Training sample count and numerical precision differ across sizes, which confounds a comparison of model scale.
+\else
+\iflargerzero
+The exploratory 4B NF4 zero-shot run reaches toxic F1 of \FourBaseF. The completed adaptation comparison uses the 0.6B checkpoint.
+\fi
+\fi
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{training_summary}
+\caption{Trailing 20-step mean assistant-token loss. Progress is normalized by the number of optimizer steps in each run.}
+\label{fig:training}
+\end{figure}
+
+\section{Limitations and Conclusion}
+Match isolation and exact normalized deduplication reduce overlap. Similar wording can still occur across matches, and public CONDA messages may have been present in pretraining. Filtering duplicates and conflicting annotations changes prevalence and emphasizes consistently labeled text. Results apply to this Dota~2 corpus, its binary label mapping, and one fixed split, adaptation seed, and prompt. Bootstrap intervals reflect held-out match sampling variability. They leave model training and prompt variability unmeasured.
+
+Under this protocol, BF16 LoRA turns the 0.6B zero-shot toxic F1 of \BaseF{} into \LoraF{}, exceeding both TF--IDF baselines on toxic F1. Its implicit recall of \LoraImp\% remains below the LR baseline's \LrImp\%. Testing with preceding turns would help determine how much of this gap comes from missing context.
+
+\section*{Generative AI Disclosure}
+OpenAI Codex assisted with implementing and debugging the pipeline, executing experiments, generating figures and tests, and drafting and compiling the report. Quantitative results come from the recorded runs on CONDA. References were verified against original publication records. Qwen3 models are evaluated components of the study.
+
+\begin{thebibliography}{00}
+\bibitem{conda} H. Weld \emph{et al.}, CONDA: a CONtextual Dual-Annotated dataset for in-game toxicity understanding and detection, in \emph{Findings of ACL-IJCNLP}, 2021, pp. 2406--2416, doi: \href{https://doi.org/10.18653/v1/2021.findings-acl.213}{10.18653/v1/2021.findings-acl.213}.
+\bibitem{toxbuster} Z. Yang, N. Grenon-Godbout, and R. Rabbany, Towards detecting contextual real-time toxicity for in-game chat, in \emph{Findings of EMNLP}, 2023, pp. 9894--9906, doi: \href{https://doi.org/10.18653/v1/2023.findings-emnlp.663}{10.18653/v1/2023.findings-emnlp.663}.
+\bibitem{gametox} U. Naseem, S. Shiwakoti, S. B. Shah, S. Thapa, and Q. Zhang, GameTox: A comprehensive dataset and analysis for enhanced toxicity detection in online gaming communities, in \emph{Proc. NAACL}, 2025, pp. 440--447, doi: \href{https://doi.org/10.18653/v1/2025.naacl-short.37}{10.18653/v1/2025.naacl-short.37}.
+\bibitem{qwen} A. Yang \emph{et al.}, Qwen3 technical report, \emph{arXiv:2505.09388}, 2025. [Online]. Available: \url{https://arxiv.org/abs/2505.09388}
+\bibitem{lora} E. J. Hu \emph{et al.}, LoRA: Low-rank adaptation of large language models, in \emph{Proc. ICLR}, 2022. [Online]. Available: \url{https://arxiv.org/abs/2106.09685}
+\bibitem{qlora} T. Dettmers, A. Pagnoni, A. Holtzman, and L. Zettlemoyer, QLoRA: Efficient finetuning of quantized LLMs, in \emph{Advances in Neural Information Processing Systems}, vol. 36, 2023, doi: \href{https://doi.org/10.52202/075280-0441}{10.52202/075280-0441}.
+\end{thebibliography}
+
+\end{document}

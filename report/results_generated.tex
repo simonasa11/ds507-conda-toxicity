@@ -1,0 +1,67 @@
+\newcommand{\RawN}{35,895}
+\newcommand{\CleanN}{23,887}
+\newcommand{\BlankN}{8}
+\newcommand{\ConflictN}{6,234}
+\newcommand{\ConflictGroups}{157}
+\newcommand{\DuplicateN}{5,766}
+\newcommand{\TrainN}{17,063}
+\newcommand{\ValN}{3,413}
+\newcommand{\TestN}{3,411}
+\newcommand{\TestMatches}{271}
+\newcommand{\ExplicitN}{604}
+\newcommand{\ImplicitN}{210}
+\newcommand{\TestToxicN}{814}
+\newcommand{\TestRate}{23.9}
+\newcommand{\CleanMedian}{4}
+\newcommand{\CleanUpper}{13}
+\newcommand{\RawRate}{19.5}
+\newcommand{\RawOverlap}{1,772}
+\newcommand{\LrF}{0.788}
+\newcommand{\SvmF}{0.785}
+\newcommand{\BaseF}{0.000}
+\newcommand{\LoraF}{0.821}
+\newcommand{\LoraMacro}{0.884}
+\newcommand{\LoraExp}{87.4}
+\newcommand{\LoraImp}{49.5}
+\newcommand{\LrImp}{65.2}
+\newcommand{\LoraExpHits}{528}
+\newcommand{\LoraImpHits}{104}
+\newcommand{\LoraFp}{94}
+\newcommand{\LoraFn}{182}
+\newcommand{\LoraTp}{632}
+\newcommand{\LrFp}{176}
+\newcommand{\LrTp}{643}
+\newcommand{\BasePositives}{0}
+\newcommand{\LoraDelta}{0.035}
+\newcommand{\LoraDeltaCi}{[0.016, 0.055]}
+\newcommand{\LoraVal}{0.840}
+\newcommand{\LoraLoss}{0.068}
+\newcommand{\LoraSteps}{534}
+\newcommand{\LoraTrainSeconds}{241}
+\newcommand{\LoraPeak}{5.55}
+\newcommand{\LoraTrainable}{1,146,880}
+\newcommand{\RecoverExp}{75}
+\newcommand{\LoseExp}{22}
+\newcommand{\RecoverImp}{11}
+\newcommand{\LoseImp}{14}
+\newcommand{\FourBaseF}{0.574}
+\newif\iflarger
+\largerfalse
+\newif\iflargerzero
+\largerzerotrue
+\newcommand{\resultrows}{%
+Majority & 0.000 & 0.000 & 0.000 & 0.432 & 0.761 & -- \\
+TF--IDF + LR & 0.785 & 0.790 & 0.788 & 0.860 & 0.898 & 0.015 \\
+TF--IDF + SVM & 0.871 & 0.715 & 0.785 & 0.863 & 0.907 & 0.015 \\
+0.6B zero-shot & 0.000 & 0.000 & 0.000 & 0.432 & 0.761 & 4.283 \\
+0.6B LoRA & 0.871 & 0.776 & 0.821 & 0.884 & 0.919 & 5.170 \\
+4B NF4 zero-shot & 0.444 & 0.811 & 0.574 & 0.679 & 0.713 & 23.727 \\
+}
+\newcommand{\subgrouprows}{%
+Majority & 0/604 & 0.0 & 0/210 & 0.0 \\
+TF--IDF + LR & 506/604 & 83.8 & 137/210 & 65.2 \\
+TF--IDF + SVM & 475/604 & 78.6 & 107/210 & 51.0 \\
+0.6B zero-shot & 0/604 & 0.0 & 0/210 & 0.0 \\
+0.6B LoRA & 528/604 & 87.4 & 104/210 & 49.5 \\
+4B NF4 zero-shot & 554/604 & 91.7 & 106/210 & 50.5 \\
+}

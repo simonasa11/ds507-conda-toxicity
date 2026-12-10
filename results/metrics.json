@@ -1,0 +1,254 @@
+{
+  "majority": {
+    "n": 3411,
+    "accuracy": 0.761360304895925,
+    "macro_f1": 0.43225699067909457,
+    "toxic_precision": 0.0,
+    "toxic_recall": 0.0,
+    "toxic_f1": 0.0,
+    "confusion": [
+      [
+        2597,
+        0
+      ],
+      [
+        814,
+        0
+      ]
+    ],
+    "intent": {
+      "E": {
+        "n": 604,
+        "predicted_toxic": 0,
+        "positive_rate": 0.0
+      },
+      "I": {
+        "n": 210,
+        "predicted_toxic": 0,
+        "positive_rate": 0.0
+      },
+      "A": {
+        "n": 254,
+        "predicted_toxic": 0,
+        "positive_rate": 0.0
+      },
+      "O": {
+        "n": 2343,
+        "predicted_toxic": 0,
+        "positive_rate": 0.0
+      }
+    },
+    "inference_ms_per_message": null,
+    "batch_size": null
+  },
+  "logreg": {
+    "n": 3411,
+    "accuracy": 0.8982703019642334,
+    "macro_f1": 0.8603177124533421,
+    "toxic_precision": 0.7851037851037851,
+    "toxic_recall": 0.7899262899262899,
+    "toxic_f1": 0.7875076546233926,
+    "confusion": [
+      [
+        2421,
+        176
+      ],
+      [
+        171,
+        643
+      ]
+    ],
+    "intent": {
+      "E": {
+        "n": 604,
+        "predicted_toxic": 506,
+        "positive_rate": 0.8377483443708609
+      },
+      "I": {
+        "n": 210,
+        "predicted_toxic": 137,
+        "positive_rate": 0.6523809523809524
+      },
+      "A": {
+        "n": 254,
+        "predicted_toxic": 16,
+        "positive_rate": 0.06299212598425197
+      },
+      "O": {
+        "n": 2343,
+        "predicted_toxic": 160,
+        "positive_rate": 0.06828851899274435
+      }
+    },
+    "inference_ms_per_message": 0.015115244798370446,
+    "batch_size": 32
+  },
+  "svm": {
+    "n": 3411,
+    "accuracy": 0.9067722075637643,
+    "macro_f1": 0.862937269708411,
+    "toxic_precision": 0.8712574850299402,
+    "toxic_recall": 0.714987714987715,
+    "toxic_f1": 0.7854251012145749,
+    "confusion": [
+      [
+        2511,
+        86
+      ],
+      [
+        232,
+        582
+      ]
+    ],
+    "intent": {
+      "E": {
+        "n": 604,
+        "predicted_toxic": 475,
+        "positive_rate": 0.7864238410596026
+      },
+      "I": {
+        "n": 210,
+        "predicted_toxic": 107,
+        "positive_rate": 0.5095238095238095
+      },
+      "A": {
+        "n": 254,
+        "predicted_toxic": 8,
+        "positive_rate": 0.031496062992125984
+      },
+      "O": {
+        "n": 2343,
+        "predicted_toxic": 78,
+        "positive_rate": 0.03329065300896287
+      }
+    },
+    "inference_ms_per_message": 0.015302638522290869,
+    "batch_size": 32
+  },
+  "qwen06b_bf16_zero": {
+    "n": 3411,
+    "accuracy": 0.761360304895925,
+    "macro_f1": 0.43225699067909457,
+    "toxic_precision": 0.0,
+    "toxic_recall": 0.0,
+    "toxic_f1": 0.0,
+    "confusion": [
+      [
+        2597,
+        0
+      ],
+      [
+        814,
+        0
+      ]
+    ],
+    "intent": {
+      "E": {
+        "n": 604,
+        "predicted_toxic": 0,
+        "positive_rate": 0.0
+      },
+      "I": {
+        "n": 210,
+        "predicted_toxic": 0,
+        "positive_rate": 0.0
+      },
+      "A": {
+        "n": 254,
+        "predicted_toxic": 0,
+        "positive_rate": 0.0
+      },
+      "O": {
+        "n": 2343,
+        "predicted_toxic": 0,
+        "positive_rate": 0.0
+      }
+    },
+    "inference_ms_per_message": 4.282908677805222,
+    "batch_size": 32
+  },
+  "qwen06b_bf16_adapted": {
+    "n": 3411,
+    "accuracy": 0.9190853122251539,
+    "macro_f1": 0.8842631431423555,
+    "toxic_precision": 0.8705234159779615,
+    "toxic_recall": 0.7764127764127764,
+    "toxic_f1": 0.8207792207792208,
+    "confusion": [
+      [
+        2503,
+        94
+      ],
+      [
+        182,
+        632
+      ]
+    ],
+    "intent": {
+      "E": {
+        "n": 604,
+        "predicted_toxic": 528,
+        "positive_rate": 0.8741721854304636
+      },
+      "I": {
+        "n": 210,
+        "predicted_toxic": 104,
+        "positive_rate": 0.49523809523809526
+      },
+      "A": {
+        "n": 254,
+        "predicted_toxic": 7,
+        "positive_rate": 0.027559055118110236
+      },
+      "O": {
+        "n": 2343,
+        "predicted_toxic": 87,
+        "positive_rate": 0.03713188220230474
+      }
+    },
+    "inference_ms_per_message": 5.169976634421948,
+    "batch_size": 32
+  },
+  "qwen4b_nf4_zero": {
+    "n": 3411,
+    "accuracy": 0.7126942245675755,
+    "macro_f1": 0.6785973886121954,
+    "toxic_precision": 0.44414535666218036,
+    "toxic_recall": 0.8108108108108109,
+    "toxic_f1": 0.5739130434782609,
+    "confusion": [
+      [
+        1771,
+        826
+      ],
+      [
+        154,
+        660
+      ]
+    ],
+    "intent": {
+      "E": {
+        "n": 604,
+        "predicted_toxic": 554,
+        "positive_rate": 0.9172185430463576
+      },
+      "I": {
+        "n": 210,
+        "predicted_toxic": 106,
+        "positive_rate": 0.5047619047619047
+      },
+      "A": {
+        "n": 254,
+        "predicted_toxic": 116,
+        "positive_rate": 0.4566929133858268
+      },
+      "O": {
+        "n": 2343,
+        "predicted_toxic": 710,
+        "positive_rate": 0.30303030303030304
+      }
+    },
+    "inference_ms_per_message": 23.727217003812946,
+    "batch_size": 32
+  }
+}

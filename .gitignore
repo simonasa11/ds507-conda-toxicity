@@ -1,0 +1,17 @@
+/.venv/
+/.cache/
+/data/
+/logs/
+/checkpoints/
+/tmp/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+*.log
+*.aux
+*.out
+*.xdv
+*.tmp
+/*.pdf
+/results/local_errors*

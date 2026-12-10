@@ -1,0 +1,14 @@
+# Install the CUDA-enabled PyTorch wheel first as shown in README.md.
+numpy==1.26.4
+pandas==2.3.3
+scipy==1.17.1
+scikit-learn==1.9.0
+matplotlib==3.10.0
+torch==2.11.0+cu128
+transformers==4.57.6
+tokenizers==0.22.2
+huggingface-hub==0.36.2
+accelerate==1.15.0
+safetensors==0.8.0
+peft==0.22.0
+bitsandbytes==0.50.2

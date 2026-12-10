@@ -1,0 +1,80 @@
+{
+  "draws": 3000,
+  "groups": 271,
+  "toxic_f1_ci95": {
+    "majority": [
+      0.0,
+      0.0
+    ],
+    "logreg": [
+      0.7653192693083859,
+      0.8085598360140245
+    ],
+    "svm": [
+      0.7593710841240783,
+      0.8099649557504651
+    ],
+    "qwen06b_bf16_zero": [
+      0.0,
+      0.0
+    ],
+    "qwen06b_bf16_adapted": [
+      0.7917491452342312,
+      0.8475609807662384
+    ],
+    "qwen4b_nf4_zero": [
+      0.5425158035090266,
+      0.6046735177330472
+    ]
+  },
+  "pairs": {
+    "qwen06b_bf16_adapted_minus_qwen06b_bf16_zero": {
+      "toxic_f1_delta_ci95": [
+        0.7917491452342312,
+        0.8475609807662384
+      ],
+      "intent": {
+        "E": {
+          "new_toxic": 528,
+          "new_non_toxic": 0
+        },
+        "I": {
+          "new_toxic": 104,
+          "new_non_toxic": 0
+        },
+        "A": {
+          "new_toxic": 7,
+          "new_non_toxic": 0
+        },
+        "O": {
+          "new_toxic": 87,
+          "new_non_toxic": 0
+        }
+      }
+    },
+    "qwen06b_bf16_adapted_minus_svm": {
+      "toxic_f1_delta_ci95": [
+        0.015512873949034778,
+        0.05478753630986935
+      ],
+      "intent": {
+        "E": {
+          "new_toxic": 75,
+          "new_non_toxic": 22
+        },
+        "I": {
+          "new_toxic": 11,
+          "new_non_toxic": 14
+        },
+        "A": {
+          "new_toxic": 4,
+          "new_non_toxic": 5
+        },
+        "O": {
+          "new_toxic": 45,
+          "new_non_toxic": 36
+        }
+      }
+    }
+  }
+}
