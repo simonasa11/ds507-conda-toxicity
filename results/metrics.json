@@ -250,5 +250,47 @@
     },
     "inference_ms_per_message": 23.727217003812946,
     "batch_size": 32
+  },
+  "qwen4b_nf4_adapted": {
+    "n": 3411,
+    "accuracy": 0.9041336851363236,
+    "macro_f1": 0.8573078131026679,
+    "toxic_precision": 0.8786936236391913,
+    "toxic_recall": 0.6941031941031941,
+    "toxic_f1": 0.7755662319835278,
+    "confusion": [
+      [
+        2519,
+        78
+      ],
+      [
+        249,
+        565
+      ]
+    ],
+    "intent": {
+      "E": {
+        "n": 604,
+        "predicted_toxic": 480,
+        "positive_rate": 0.7947019867549668
+      },
+      "I": {
+        "n": 210,
+        "predicted_toxic": 85,
+        "positive_rate": 0.40476190476190477
+      },
+      "A": {
+        "n": 254,
+        "predicted_toxic": 4,
+        "positive_rate": 0.015748031496062992
+      },
+      "O": {
+        "n": 2343,
+        "predicted_toxic": 74,
+        "positive_rate": 0.03158344003414426
+      }
+    },
+    "inference_ms_per_message": 24.859664585163266,
+    "batch_size": 32
   }
 }

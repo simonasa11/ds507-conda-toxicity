@@ -45,8 +45,17 @@
 \newcommand{\RecoverImp}{11}
 \newcommand{\LoseImp}{14}
 \newcommand{\FourBaseF}{0.574}
+\newcommand{\FourTrain}{4,096}
+\newcommand{\FourTrainSecs}{360}
+\newcommand{\FourPeak}{9.23}
+\newcommand{\FourVal}{0.800}
+\newcommand{\FourTuneF}{0.776}
+\newcommand{\FourDelta}{+0.202}
+\newcommand{\FourDeltaCi}{[0.168, 0.235]}
+\newcommand{\FourExp}{79.5}
+\newcommand{\FourImp}{40.5}
 \newif\iflarger
-\largerfalse
+\largertrue
 \newif\iflargerzero
 \largerzerotrue
 \newcommand{\resultrows}{%
@@ -56,6 +65,7 @@ TF--IDF + SVM & 0.871 & 0.715 & 0.785 & 0.863 & 0.907 & 0.015 \\
 0.6B zero-shot & 0.000 & 0.000 & 0.000 & 0.432 & 0.761 & 4.283 \\
 0.6B LoRA & 0.871 & 0.776 & 0.821 & 0.884 & 0.919 & 5.170 \\
 4B NF4 zero-shot & 0.444 & 0.811 & 0.574 & 0.679 & 0.713 & 23.727 \\
+4B QLoRA & 0.879 & 0.694 & 0.776 & 0.857 & 0.904 & 24.860 \\
 }
 \newcommand{\subgrouprows}{%
 Majority & 0/604 & 0.0 & 0/210 & 0.0 \\
@@ -64,4 +74,5 @@ TF--IDF + SVM & 475/604 & 78.6 & 107/210 & 51.0 \\
 0.6B zero-shot & 0/604 & 0.0 & 0/210 & 0.0 \\
 0.6B LoRA & 528/604 & 87.4 & 104/210 & 49.5 \\
 4B NF4 zero-shot & 554/604 & 91.7 & 106/210 & 50.5 \\
+4B QLoRA & 480/604 & 79.5 & 85/210 & 40.5 \\
 }

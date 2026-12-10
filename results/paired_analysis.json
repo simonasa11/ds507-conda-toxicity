@@ -25,6 +25,10 @@
     "qwen4b_nf4_zero": [
       0.5425158035090266,
       0.6046735177330472
+    ],
+    "qwen4b_nf4_adapted": [
+      0.7447890876607348,
+      0.8041573255313793
     ]
   },
   "pairs": {
@@ -73,6 +77,54 @@
         "O": {
           "new_toxic": 45,
           "new_non_toxic": 36
+        }
+      }
+    },
+    "qwen4b_nf4_adapted_minus_qwen4b_nf4_zero": {
+      "toxic_f1_delta_ci95": [
+        0.16781704556345742,
+        0.2354126389136638
+      ],
+      "intent": {
+        "E": {
+          "new_toxic": 8,
+          "new_non_toxic": 82
+        },
+        "I": {
+          "new_toxic": 34,
+          "new_non_toxic": 55
+        },
+        "A": {
+          "new_toxic": 1,
+          "new_non_toxic": 113
+        },
+        "O": {
+          "new_toxic": 8,
+          "new_non_toxic": 644
+        }
+      }
+    },
+    "qwen4b_nf4_adapted_minus_svm": {
+      "toxic_f1_delta_ci95": [
+        -0.030993646962860354,
+        0.012131568017560464
+      ],
+      "intent": {
+        "E": {
+          "new_toxic": 60,
+          "new_non_toxic": 55
+        },
+        "I": {
+          "new_toxic": 7,
+          "new_non_toxic": 29
+        },
+        "A": {
+          "new_toxic": 1,
+          "new_non_toxic": 5
+        },
+        "O": {
+          "new_toxic": 36,
+          "new_non_toxic": 40
         }
       }
     }

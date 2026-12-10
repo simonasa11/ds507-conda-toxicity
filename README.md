@@ -44,6 +44,18 @@ Thinking mode is disabled via the chat template. The assistant is constrained to
 
 ## Results and audit trail
 
+The same 3,411 test rows were scored by every model.
+
+| Model | Toxic F1 | Macro F1 | Explicit recall | Implicit recall |
+| --- | ---: | ---: | ---: | ---: |
+| Majority | 0.000 | 0.432 | 0.0% | 0.0% |
+| TF–IDF + Logistic Regression | 0.788 | 0.860 | 83.8% | 65.2% |
+| TF–IDF + Linear SVM | 0.785 | 0.863 | 78.6% | 51.0% |
+| Qwen3-0.6B zero-shot | 0.000 | 0.432 | 0.0% | 0.0% |
+| Qwen3-0.6B LoRA | 0.821 | 0.884 | 87.4% | 49.5% |
+| Qwen3-4B NF4 zero-shot | 0.574 | 0.679 | 91.7% | 50.5% |
+| Qwen3-4B QLoRA | 0.776 | 0.857 | 79.5% | 40.5% |
+
 - [IEEE conference report](output/pdf/ds507_final.pdf)
 - [Held-out metrics](results/metrics.csv) and [match-bootstrap analysis](results/paired_analysis.json)
 - [Dataset audit](results/data_audit.json) and [split manifest](results/split_manifest.csv)
